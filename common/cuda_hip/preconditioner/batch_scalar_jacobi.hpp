@@ -57,7 +57,7 @@ public:
         size_type,
         const gko::batch::matrix::ell::batch_item<const value_type,
                                                   const index_type>& mat,
-        value_type* const __restrict__ work)
+        value_type* const work)
     {
         const auto col = mat.col_idxs;
         const auto val = mat.values;
@@ -93,7 +93,7 @@ public:
         size_type,
         const gko::batch::matrix::csr::batch_item<const value_type,
                                                   const index_type>& mat,
-        value_type* const __restrict__ work)
+        value_type* const work)
     {
         work_ = work;
         constexpr auto warp_size = config::warp_size;
@@ -126,7 +126,7 @@ public:
     __device__ __forceinline__ void generate(
         size_type,
         const gko::batch::matrix::dense::batch_item<const value_type>& mat,
-        value_type* const __restrict__ work)
+        value_type* const work)
     {
         work_ = work;
         constexpr auto warp_size = config::warp_size;
@@ -153,7 +153,11 @@ public:
     }
 
 private:
-    value_type* __restrict__ work_;
+    // work_ (and the generate work parameter) must not be __restrict__:
+    // threads read inverse diagonal entries written by other threads across
+    // __syncthreads(), and with __restrict__ the compiler may keep stale values
+    // in registers or omit stores across the barrier.
+    value_type* work_;
 };
 
 

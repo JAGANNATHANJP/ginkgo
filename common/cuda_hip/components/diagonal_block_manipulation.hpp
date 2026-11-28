@@ -24,6 +24,9 @@ namespace csr {
  *
  * @note assumes that block dimensions are in "standard format":
  *       (subwarp_size, config::warp_size / subwarp_size, z)
+ * @note workspace must not be __restrict__: threads exchange values through it
+ *       across warp.sync(), and with __restrict__ the compiler may assume
+ *       barriers do not modify workspace and read stale data.
  */
 template <
     int max_block_size, int warps_per_block, typename Group, typename ValueType,
@@ -35,8 +38,7 @@ __device__ __forceinline__ void extract_transposed_diag_blocks(
     const IndexType* __restrict__ col_idxs,
     const ValueType* __restrict__ values,
     const IndexType* __restrict__ block_ptrs, size_type num_blocks,
-    ValueType* __restrict__ block_row, int increment,
-    ValueType* __restrict__ workspace)
+    ValueType* __restrict__ block_row, int increment, ValueType* workspace)
 {
     const int tid = threadIdx.y * blockDim.x + threadIdx.x;
     const auto warp = group::tiled_partition<config::warp_size>(group);

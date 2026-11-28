@@ -172,6 +172,9 @@ __device__ __forceinline__ void update_x_middle(
 }
 
 
+// workspace must not be __restrict__: solver buffers and preconditioner work
+// vectors alias workspace when global memory is used, and threads exchange
+// values through them across __syncthreads().
 template <typename StopType, int n_shared, bool prec_shared_bool,
           typename PrecType, typename LogType, typename BatchMatrixType,
           typename ValueType>
@@ -182,7 +185,7 @@ __global__ void __launch_bounds__(max_bicgstab_threads)
                  const BatchMatrixType mat,
                  const ValueType* const __restrict__ b,
                  ValueType* const __restrict__ x,
-                 ValueType* const __restrict__ workspace = nullptr)
+                 ValueType* const workspace = nullptr)
 {
     using real_type = typename gko::remove_complex<ValueType>;
     const auto num_batch_items = mat.num_batch_items;

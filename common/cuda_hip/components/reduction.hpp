@@ -96,13 +96,13 @@ __device__ __forceinline__ int choose_pivot(const Group& group,
  * size `block_size` and accessible from all threads. The `data` array is also
  * used as work space (so its content will be destroyed in the process), as well
  * as to store the return value - which is stored in the 0-th position of the
- * array.
+ * array. `data` must not be __restrict__: threads exchange partial reductions
+ * through it across group.sync().
  */
 template <
     typename Group, typename ValueType, typename Operator,
     typename = std::enable_if_t<group::is_synchronizable_group<Group>::value>>
-__device__ void reduce(const Group& __restrict__ group,
-                       ValueType* __restrict__ data,
+__device__ void reduce(const Group& __restrict__ group, ValueType* data,
                        Operator reduce_op = Operator{})
 {
     const auto local_id = group.thread_rank();
@@ -137,14 +137,15 @@ __device__ void reduce(const Group& __restrict__ group,
  * accessible from all threads. The `data` array is also
  * used as work space (so its content will be destroyed in the process), as well
  * as to store the return value - which is stored in the (i * stride)-th
- * position of the array.
+ * position of the array. `data` must not be __restrict__: threads exchange
+ * partial reductions through it across group.sync().
  */
 template <
     typename Group, typename ValueType, typename Operator,
     typename = std::enable_if_t<group::is_synchronizable_group<Group>::value>>
-__device__ void multireduce(const Group& __restrict__ group,
-                            ValueType* __restrict__ data, size_type stride,
-                            size_type num, Operator reduce_op = Operator{})
+__device__ void multireduce(const Group& __restrict__ group, ValueType* data,
+                            size_type stride, size_type num,
+                            Operator reduce_op = Operator{})
 {
     const auto local_id = group.thread_rank();
 
@@ -181,11 +182,12 @@ __device__ void multireduce(const Group& __restrict__ group,
  * `source` of any size. Has to be called a second time on `result` to reduce
  * an array larger than `block_size`.
  */
+// result must not be __restrict__: threads write per-thread partial sums and
+// then exchange values through result inside reduce() across block sync().
 template <typename Operator, typename ValueType>
 __device__ void reduce_array(size_type size,
                              const ValueType* __restrict__ source,
-                             ValueType* __restrict__ result,
-                             Operator reduce_op = Operator{})
+                             ValueType* result, Operator reduce_op = Operator{})
 {
     const auto tidx = thread::get_thread_id_flat();
     auto thread_result = zero<ValueType>();
